@@ -1,4 +1,5 @@
 import re
+import shutil
 
 from bs4 import BeautifulSoup
 from pathlib import Path
@@ -6,6 +7,8 @@ from requests.exceptions import HTTPError
 from typing import Dict
 
 from launcher.exceptions import HashError, ModDBDownloadError
+from launcher.hash import check_hash
+from launcher.mods.downloader import browser
 from launcher.mods.downloader.base import DefaultDownloader, g_session
 
 
@@ -15,6 +18,12 @@ class ModDBDownloader(DefaultDownloader):
     def __init__(self, url: str, iurl: str) -> None:
         super().__init__(url)
         self._iurl = iurl
+        self._start_url = url
+
+    @property
+    def start_url(self) -> str:
+        "ModDB page the download starts from (`url` turns into a mirror link once resolved)"
+        return self._start_url
 
     @staticmethod
     def _parse_moddb_metadata(url: str) -> Dict[str, str]:
@@ -87,7 +96,45 @@ class ModDBDownloader(DefaultDownloader):
         super().check(to, update_cache)
 
     def download(self, to: Path, use_cached: bool = False, *args, **kwargs) -> Path:
-        self._set_vars_from_metadata()
-        self._url = self._get_download_url(self._url)
+        to = Path(to)
+        to.mkdir(parents=True, exist_ok=True)
 
-        return super().download(to, use_cached)
+        previous = browser.cached(self._start_url, to) if use_cached else None
+        if previous:  # fetched through the browser on an earlier run
+            self._archive = previous
+            return self._archive
+
+        if not browser.use_browser():
+            try:
+                self._set_vars_from_metadata()
+                self._url = self._get_download_url(self._start_url)
+                return super().download(to, use_cached)
+            except (ModDBDownloadError, HTTPError, KeyError) as e:
+                if browser.settings.mode == 'direct':
+                    raise
+                browser.direct_failed()
+                print(f'  ! direct ModDB download refused ({e.__class__.__name__}); using the browser', flush=True)
+
+        return self._download_with_browser(to, use_cached)
+
+    def _download_with_browser(self, to: Path, use_cached: bool) -> Path:
+        self._archive = None
+        if self._user_wanted_name:
+            self._set_archive_name(to)
+        if use_cached and self._archive and self._archive.exists():
+            if not self._archivehash or check_hash(self._archive, self._archivehash):
+                return self._archive
+
+        fetcher = browser.get_fetcher(to)
+        got = fetcher.fetch(self._start_url)
+        name = self._user_wanted_name or f'moddb-{browser.mod_id(self._start_url)}-{got.name}'
+        target = to / name
+        shutil.move(str(got), str(target))
+
+        if self._archivehash and not check_hash(target, self._archivehash):
+            target.unlink()
+            raise ModDBDownloadError(f'{name}: checksum mismatch after browser download')
+
+        fetcher.remember(self._start_url, name)
+        self._archive = target
+        return target

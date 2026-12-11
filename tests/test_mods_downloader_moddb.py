@@ -28,8 +28,9 @@ class ModDBDownloaderTestCase(TestCase):
 
         mock_request.assert_called_once_with(moddb_page_info)
 
+    @patch('launcher.mods.downloader.base.check_hash', return_value=True)
     @patch('launcher.mods.downloader.moddb.g_session.get', side_effect=mocked_get)
-    def test_download(self, mock_request) -> None:
+    def test_download(self, mock_request, mock_hash) -> None:
         o = ModDBDownloader(moddb_start_url, moddb_page_info)
 
         # TODO: Better test cases (check cache, requests call, ...)

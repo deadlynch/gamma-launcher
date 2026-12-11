@@ -2,6 +2,7 @@
 import launcher.bootstrap  # noqa: F401
 
 from launcher import __title__, __version__
+from launcher.mods.downloader import browser
 from launcher.commands import (
     AnomalyInstall,
     CheckAnomaly,
@@ -122,4 +123,5 @@ def main():
 
     args = parser.parse_args()
     save_configuration(args)
+    browser.configure(args)
     args.cobject().run(args)

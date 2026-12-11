@@ -7,7 +7,7 @@ from pathlib import Path
 from shutil import copy
 
 from launcher.exceptions import HashError
-from launcher.mods.downloader.base import DefaultDownloader
+from launcher.mods.downloader.base import REQUEST_TIMEOUT, DefaultDownloader
 
 from common import basic_url, data_dir, git_archive_url, mocked_get
 
@@ -39,7 +39,7 @@ class DefaultDownloaderTestCase(TestCase):
             o.extract(pdir)
             self.assertEqual((pdir / 'flag').read_text().strip(), 'success')
 
-        mock_request.assert_called_once_with(basic_url, stream=True)
+        mock_request.assert_called_once_with(basic_url, stream=True, timeout=REQUEST_TIMEOUT, headers={})
 
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_get)
     def test_download_with_cached(self, mock_request):
@@ -57,7 +57,7 @@ class DefaultDownloaderTestCase(TestCase):
             o.download(pdir, use_cached=True, hash='26134043be9927512a7e47f2e4261605')
             self.assertEqual(md5(archive_path.read_bytes()).hexdigest(), '26134043be9927512a7e47f2e4261605')
 
-        mock_request.assert_called_once_with(basic_url, stream=True)
+        mock_request.assert_called_once_with(basic_url, stream=True, timeout=REQUEST_TIMEOUT, headers={})
 
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_get)
     def test_download_with_extra_args(self, mock_request):
@@ -72,7 +72,7 @@ class DefaultDownloaderTestCase(TestCase):
             o.download(pdir, use_cached=True)
             self.assertEqual(md5(archive_path.read_bytes()).hexdigest(), '26134043be9927512a7e47f2e4261605')
 
-        mock_request.assert_called_once_with(basic_url, stream=True)
+        mock_request.assert_called_once_with(basic_url, stream=True, timeout=REQUEST_TIMEOUT, headers={})
 
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_get)
     def test_check_dont_exist(self, mock_request):
@@ -87,7 +87,7 @@ class DefaultDownloaderTestCase(TestCase):
             o.check(pdir, True)
             self.assertEqual(md5(o.archive.read_bytes()).hexdigest(), '26134043be9927512a7e47f2e4261605')
 
-        mock_request.assert_called_once_with(basic_url, stream=True)
+        mock_request.assert_called_once_with(basic_url, stream=True, timeout=REQUEST_TIMEOUT, headers={})
 
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_get)
     def test_check_exist(self, mock_request):
@@ -103,7 +103,7 @@ class DefaultDownloaderTestCase(TestCase):
             o.check(pdir, True)
             self.assertEqual(md5(o.archive.read_bytes()).hexdigest(), '26134043be9927512a7e47f2e4261605')
 
-        mock_request.assert_called_once_with(basic_url, stream=True)
+        mock_request.assert_called_once_with(basic_url, stream=True, timeout=REQUEST_TIMEOUT, headers={})
 
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_get)
     def test_git_url(self, mock_request):
@@ -115,7 +115,7 @@ class DefaultDownloaderTestCase(TestCase):
             o.download(pdir)
             self.assertEqual(o.archive, pdir / 'bar-main.zip')
 
-        mock_request.assert_called_once_with(git_archive_url, stream=True)
+        mock_request.assert_called_once_with(git_archive_url, stream=True, timeout=REQUEST_TIMEOUT, headers={})
 
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_get)
     def test_not_found(self, mock_request):
@@ -126,7 +126,9 @@ class DefaultDownloaderTestCase(TestCase):
         ) as dir:
             o.download(Path(dir))
 
-        mock_request.assert_called_once_with('http://blablabla/foobar.zip', stream=True)
+        mock_request.assert_called_once_with(
+            'http://blablabla/foobar.zip', stream=True, timeout=REQUEST_TIMEOUT, headers={}
+        )
 
     @skip('Take a minute')
     @patch('launcher.mods.downloader.g_session.get', side_effect=mocked_retry)

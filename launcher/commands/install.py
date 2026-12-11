@@ -5,9 +5,10 @@ from tempfile import TemporaryDirectory
 from typing import Dict
 
 from launcher.commands import CheckAnomaly
-from launcher.common import anomaly_arg, gamma_arg, cache_dir_arg
+from launcher.common import anomaly_arg, gamma_arg, cache_dir_arg, moddb_args
 
 from launcher.mods import BaseArchive, GithubArchive, GitResource, ModDBArchive, read_mod_maker
+from launcher.mods.downloader import browser
 from launcher.userltx import UserLTX
 
 
@@ -47,6 +48,7 @@ class AnomalyInstall:
             "dest": "anomaly_purge_cache"
         },
         **cache_dir_arg,
+        **moddb_args,
     }
 
     name: str = "anomaly-install"
@@ -177,6 +179,12 @@ def _create_full_install_args() -> Dict:
             "help": "Do not overwrite user configuration when patching Anomaly directory",
             "action": "store_true",
         },
+        "--keep-going": {
+            "help": "Go on with the other mods when one fails, list the failures at the end "
+                    "(re-running installs only what is missing)",
+            "action": "store_true",
+            "dest": "keep_going",
+        },
     })
 
     return arguments
@@ -252,17 +260,32 @@ class FullInstall:
         with UserLTX(user_config) as config:
             config['rs_screenmode'] = 'borderless'
 
-    def _install_mods(self) -> None:
+    def _install_mods(self, keep_going: bool = False) -> None:
         mods = read_mod_maker(self._grok_mod_dir / 'G.A.M.M.A' / 'modpack_data')
+        mods = [
+            m for m in mods
+            if m.info.name != "164- Hunger Thirst Sleep UI 0.71 - xcvb" and m.info.title != "FDDA Redone Fixes"
+        ]
+        # Lets the browser fallback download the next ModDB mods ahead of the installer
+        browser.set_queue([getattr(m.downloader, 'start_url', None) for m in mods])
+
+        failed = []
         mods_len = len(mods)
-        for i, mod in enumerate(mods):
+        for i, mod in enumerate(mods, 1):
             print(f'[+] Processing mod {mod.info.title or mod.info.name} ({i}/{mods_len})')
-            if mod.info.name == "164- Hunger Thirst Sleep UI 0.71 - xcvb":
-                continue
-            if mod.info.title == "FDDA Redone Fixes":
-                continue
-            mod.download(self._dl_dir, use_cached=True)
-            mod.install(self._mod_dir)
+            try:
+                mod.download(self._dl_dir, use_cached=True)
+                mod.install(self._mod_dir)
+            except Exception as e:
+                if not keep_going:
+                    raise
+                print(f'  ! FAILED: {e.__class__.__name__}: {e}')
+                failed.append(f'{mod.info.name}: {e.__class__.__name__}: {e}')
+
+        if failed:
+            raise RuntimeError(
+                f'{len(failed)} mod(s) failed, run the same command again to retry them:\n  ' + '\n  '.join(failed)
+            )
 
     def _install_git_resources(self) -> None:
         print('[+] Installing Git Resources')
@@ -324,7 +347,7 @@ AutomaticArchiveInvalidation=false
         if args.anomaly_patch:
             self._patch_anomaly(args.preserve_user_config)
 
-        self._install_mods()
+        self._install_mods(args.keep_going)
         self._install_git_resources()
         self._install_modorganizer_profile()
         self._copy_gamma_modpack()
