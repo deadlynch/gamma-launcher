@@ -7,6 +7,13 @@ You will need to follow [DravenusRex's guide](https://github.com/DravenusRex/sta
 the newer [Red007Master's guide](https://github.com/Red007Master/Red-s-Guide-on-Installing-G.A.M.M.A.-on-Linux)
 to have a working game.
 
+> **About this fork.** It adds a browser fallback for ModDB downloads, for networks
+> where ModDB's Cloudflare check blocks every script (Brazil, for one; see
+> [Mord3rca/gamma-launcher#282](https://github.com/Mord3rca/gamma-launcher/issues/282)),
+> and makes direct downloads resume and retry. It works on Linux, Windows and macOS.
+> See [ModDB blocked: browser downloads](#moddb-blocked-browser-downloads).
+> Windows testers: [docs/TESTE-WINDOWS.md](docs/TESTE-WINDOWS.md) (pt-BR).
+
 ## Table of contents
 
 * [Installation](#installation)
@@ -14,6 +21,7 @@ to have a working game.
   * [Using easy-install](#using-easy-install)
   * [Using release](#using-release)
 * [Commands](#commands)
+* [ModDB blocked: browser downloads](#moddb-blocked-browser-downloads)
 * [Troubleshoot](#troubleshoot)
 * [Documentation](#documentation)
 * [Contributing](CONTRIBUTING.md)
@@ -106,6 +114,34 @@ This command will verify if additonal installation directives are valid
 (aka folder is in the archive)
 
 To use it: `gamma-launcher test-mod-maker --gamma <GAMMA path>`
+
+## ModDB blocked: browser downloads
+
+On some networks ModDB (behind Cloudflare) answers every script with a challenge (HTTP 403).
+With the default `--moddb-mode auto`, after two refused direct downloads the launcher opens
+ModDB links in your browser instead: solve the check once if one shows up, and the downloads
+start by themselves. Finished files are checked, moved to the cache, and remembered in
+`moddb-browser.json`, so a later run does not download them again.
+
+With a Chromium-family browser (Chrome, Edge, Brave, Chromium or Vivaldi, found automatically)
+the browser runs on a profile of its own in `<cache>/browser-profile`: no "Save as" dialogs,
+no keyring prompts, downloads saved to `<cache>/browser-downloads`, and the next mods of the
+install download ahead in parallel. Any other browser works too, through the system default,
+one download at a time, saving to your Downloads folder.
+
+| Option | Environment | Default | |
+|---|---|---|---|
+| `--moddb-mode auto\|direct\|browser` | `GAMMA_MODDB_MODE` | `auto` | `browser` skips the direct attempts |
+| `--browser CMD` | `GAMMA_BROWSER` | found automatically | add `--user-data-dir=...` to a Chromium command to keep parallel downloads |
+| `--browser-parallel N` | `GAMMA_PARALLEL` | `3` | downloads at once |
+| `--browser-download-dir DIR` | `GAMMA_DOWNLOAD_DIR` | see above | |
+| `--browser-no-warnings` | `GAMMA_BROWSER_NO_WARNINGS=1` | off | downloads never wait for "Keep" in the dedicated profile |
+
+Other download changes in this fork: direct downloads go to `<name>.part` and resume with HTTP
+ranges, stalled connections time out, network errors and 5xx/429 answers are retried with
+backoff, and checksums are verified right after downloading. `full-install --keep-going`
+continues past a failed mod and lists the failures at the end; running it again installs
+only what is missing.
 
 ## Troubleshoot
 
