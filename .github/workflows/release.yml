@@ -4,6 +4,9 @@ on:
   release:
     types: [created]
 
+permissions:
+  contents: write  # upload the executables to the release
+
 jobs:
   generate:
 
