@@ -1,68 +1,55 @@
-# Teste no Windows: gamma-launcher com download pelo navegador
+# Instalar o S.T.A.L.K.E.R. G.A.M.M.A. no Windows
 
-Este fork do gamma-launcher instala o S.T.A.L.K.E.R. Anomaly + G.A.M.M.A. e contorna o
-bloqueio do ModDB para IPs do Brasil: quando o ModDB recusa o download direto (Cloudflare),
-os links abrem no navegador, você resolve a verificação uma vez e os downloads seguem sozinhos,
-vários ao mesmo tempo.
+Este fork do gamma-launcher instala o Anomaly + G.A.M.M.A. e contorna o bloqueio do ModDB para
+IPs do Brasil: quando o ModDB recusa o download automático, os links abrem no navegador e os
+downloads seguem sozinhos.
 
-No Linux isso já foi testado. **No Windows ainda não**: é o que precisamos que você teste.
+## Como instalar
+
+1. Baixe o **`gamma-launcher.exe`** da página de releases:
+   <https://github.com/deadlynch/gamma-launcher/releases>
+   (o Windows pode avisar que o arquivo não é reconhecido: "Mais informações" → "Executar assim mesmo").
+2. Dê **dois cliques** no `gamma-launcher.exe`. Abre um menu:
+
+   ```
+   ================================================================
+     Instalador do S.T.A.L.K.E.R. G.A.M.M.A.
+   ================================================================
+     Pasta: C:\GAMMA  (480 GB livres)
+     Status: ainda não instalado
+
+     1) Instalar o G.A.M.M.A.
+     2) Trocar a pasta de instalação
+     0) Sair
+   ```
+
+3. Tecle **1** e Enter. O instalador confere o espaço em disco e o 7-Zip (se faltar, ele abre a
+   página para você instalar) e começa. Leva algumas horas; pode deixar rodando.
+4. Se uma janela do navegador abrir sozinha: resolva a verificação "sou humano", se aparecer,
+   e **não feche essa janela** até o fim.
+5. Se parar ou der erro, abra de novo e escolha a mesma opção: continua de onde parou.
+
+Depois de instalado, o mesmo menu serve para **Jogar**, **Atualizar o G.A.M.M.A.**, limpar o cache
+de shaders e abrir a pasta do jogo.
 
 ## O que precisa
 
 - Windows 10 ou 11, 64 bits
-- **~150 GB livres** (Anomaly ~17 GB, G.A.M.M.A. ~85 GB, cache dos downloads ~50 GB) e ~12 GB livres no disco do `%TEMP%`
-- **7-Zip** instalado no caminho padrão: <https://www.7-zip.org/> (ele abre os .7z, .zip e .rar; o UnRAR.dll não é mais necessário)
+- **~150 GB livres** e ~12 GB livres no disco do `%TEMP%`
+- **7-Zip** (o instalador avisa e abre a página se faltar)
 - Um navegador da família Chromium: **Edge** (já vem no Windows), Chrome, Brave ou Vivaldi
-- Opcional: **Git** (<https://git-scm.com/>); sem ele os repositórios do GAMMA são baixados como zip
 
-## Passo a passo
+## Se der problema
 
-1. Baixe o `gamma-launcher.exe` da página de releases do fork:
-   <https://github.com/deadlynch/gamma-launcher/releases>
-   O Windows pode avisar que o arquivo não é reconhecido (não é assinado): "Mais informações" → "Executar assim mesmo".
+Tudo o que aparece na tela também vai para o arquivo **`C:\GAMMA\gamma-launcher.log`**
+(ou `gamma-launcher.log` dentro da pasta que você escolheu). Mande esse arquivo para quem te
+passou o instalador, junto com prints de qualquer janela estranha.
 
-2. Crie uma pasta **com caminho curto** (o GAMMA tem caminhos longos e o Windows limita a 260 caracteres),
-   por exemplo `C:\G`, e coloque o `gamma-launcher.exe` nela.
+## Para quem prefere a linha de comando
 
-3. Abra o **PowerShell** nessa pasta (Shift + clique direito na pasta → "Abrir janela do PowerShell aqui")
-   e rode:
+Todos os comandos continuam funcionando; `gamma-launcher.exe --help` lista as opções. O menu faz o
+equivalente a:
 
-   ```powershell
-   .\gamma-launcher.exe full-install --anomaly C:\G\Anomaly --gamma C:\G\GAMMA --cache-directory C:\G\cache --keep-going 2>&1 | Tee-Object -FilePath C:\G\install.log
-   ```
-
-4. Quando aparecer a mensagem *"ModDB is asking for a browser check"*, uma janela do navegador abre
-   (com um perfil separado, não mexe no seu navegador normal):
-   - se aparecer a verificação do Cloudflare ("Verifique se você é humano"), resolva;
-   - **não feche essa janela** até a instalação terminar; ela é reiniciada sozinha a cada ~60 abas;
-   - se um download ficar parado pedindo "Manter"/"Keep", clique em manter.
-     Para não ter esses avisos, rode de novo com `--browser-no-warnings` no fim do comando.
-
-5. A instalação é longa (horas). Se parar ou der erro, **rode o mesmo comando de novo**: ele continua
-   de onde parou e não baixa de novo o que já está no cache.
-
-6. No fim, abra `C:\G\GAMMA\ModOrganizer.exe`. Se ele perguntar pela instância, escolha a instância
-   portátil na própria pasta e informe o Anomaly em `C:\G\Anomaly`. Selecione o perfil **G.A.M.M.A**
-   e rode o **Anomaly (DX11-AVX)**.
-
-## O que reportar
-
-Mande para quem te passou este teste:
-
-- o arquivo `C:\G\install.log`;
-- se o navegador abriu sozinho, qual navegador foi usado, e se precisou resolver a verificação;
-- se os downloads rodaram em paralelo (aparece "already downloaded in the background" no log);
-- se apareceu algum erro de 7z, UnRAR, caminho longo ou permissão;
-- se o jogo chegou ao menu principal;
-- prints de qualquer janela estranha (diálogo de "Salvar como", aviso de download, erro).
-
-## Problemas conhecidos / dicas
-
-| Sintoma | O que fazer |
-|---|---|
-| `7z default path not found` | Instale o 7-Zip no caminho padrão ou defina `$env:LAUNCHER_WIN32_7Z_PATH = "C:\caminho\do\7-Zip"` |
-| `Couldn't find path to unrar library` com traceback longo, já no `--help` | Você está com o exe antigo (v3.1-br1): baixe o mais novo da página de releases |
-| `You need at least ... GiB of space in TMPDIR` | Libere espaço no disco do `%TEMP%` ou rode antes `$env:TMP = "D:\tmp"; $env:TEMP = "D:\tmp"` |
-| O navegador abre mas nada baixa por 5 minutos | Olhe a janela: verificação a resolver, download pedindo "Manter" ou download que falhou |
-| Quer usar outro navegador | `--browser "C:\caminho\navegador.exe"` (sem `--user-data-dir` o download fica um por vez) |
-| Quer forçar o navegador desde o início | `--moddb-mode browser` |
+```powershell
+.\gamma-launcher.exe full-install --anomaly C:\GAMMA\Anomaly --gamma C:\GAMMA\GAMMA --cache-directory C:\GAMMA\cache --keep-going --browser-no-warnings
+```

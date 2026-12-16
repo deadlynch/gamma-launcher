@@ -12,7 +12,8 @@ to have a working game.
 > [Mord3rca/gamma-launcher#282](https://github.com/Mord3rca/gamma-launcher/issues/282)),
 > and makes direct downloads resume and retry. It works on Linux, Windows and macOS.
 > See [ModDB blocked: browser downloads](#moddb-blocked-browser-downloads).
-> Windows testers: [docs/TESTE-WINDOWS.md](docs/TESTE-WINDOWS.md) (pt-BR).
+> **Easy mode:** run it with no arguments (on Windows, double click `gamma-launcher.exe`) and a
+> menu installs, updates and starts the game for you: [docs/TESTE-WINDOWS.md](docs/TESTE-WINDOWS.md) (pt-BR).
 
 ## Table of contents
 

@@ -2,6 +2,7 @@
 import launcher.bootstrap  # noqa: F401
 
 from launcher import __title__, __version__
+from launcher.mods import downloader
 from launcher.mods.downloader import browser
 from launcher.commands import (
     AnomalyInstall,
@@ -96,11 +97,8 @@ def save_configuration(args: Namespace) -> None:
     _config_file_path.write_text(save_str)
 
 
-def main():
-    "CLI entrypoint function"
-    _config_file_path.parent.mkdir(parents=True, exist_ok=True)
-    _config_file_path.touch(exist_ok=True)
-
+def build_parser() -> ArgumentParser:
+    "Command line parser with every command of `launcher.commands`"
     parser = ArgumentParser(description=parser_desc["description"], fromfile_prefix_chars='@')
     parser.add_argument('--version', action='version', version=f"%(prog)s {__version__}")
     for m, a in parser_desc['arguments'].items():
@@ -117,6 +115,32 @@ def main():
         for m, a in p["arguments"].items():
             subparser.add_argument(m, **a)
         subparser.set_defaults(cobject=p['cobject'])
+
+    return parser
+
+
+def run_command(argv_list: list) -> None:
+    "Run one command from a list of arguments (used by the interactive menu)"
+    args = build_parser().parse_args(argv_list)
+    browser.configure(args)
+    args.cobject().run(args)
+
+
+def main():
+    "CLI entrypoint function"
+    _config_file_path.parent.mkdir(parents=True, exist_ok=True)
+    _config_file_path.touch(exist_ok=True)
+
+    # No arguments (e.g. double click on the exe): interactive menu
+    if len(argv) == 1:
+        from launcher import interactive
+        interactive.run(run_command)
+        return
+
+    if not downloader.USING_GIT:
+        print('[!] Cannot use GIT, make sure it is in your PATH. Using legacy method')
+
+    parser = build_parser()
 
     if len(argv) >= 2 and not _no_config:
         argv.insert(2, f'@{_config_file_path}')

@@ -7,9 +7,12 @@ from .moddb import ModDBDownloader
 
 try:
     from .github.git import GithubDownloader
+    USING_GIT = True
 except Exception:
-    print('[!] Cannot use GIT, make sure it is in your PATH. Using legacy method')
+    # Git is optional: GitHub repositories are then fetched as zip files
+    # (the CLI tells about it; the interactive menu does not bother the user)
     from .github.legacy import GithubDownloader
+    USING_GIT = False
 
 
 __all__ = [
