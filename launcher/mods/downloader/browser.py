@@ -32,6 +32,8 @@ from pathlib import Path
 from platform import system
 from typing import Dict, List, Optional
 
+from launcher import ui
+
 PARTIAL_SUFFIXES = ('.part', '.crdownload', '.download', '.tmp')
 "Names browsers give to files still downloading"
 
@@ -113,6 +115,30 @@ def human(n: float) -> str:
     return f'{n:.1f} TiB'
 
 
+class Progress:
+    "One console line for a browser download: size, speed and elapsed time, or what it waits for"
+
+    def __init__(self) -> None:
+        self.t0 = time.time()
+        self.samples: List[tuple] = []
+
+    def show(self, size: int) -> None:
+        now = time.time()
+        self.samples = [x for x in self.samples if now - x[0] <= 15] + [(now, size)]
+        t, s = self.samples[0]
+        elapsed = int(now - self.t0)
+        clock = f'{elapsed // 60}:{elapsed % 60:02d}'
+        spin = '|/-\\'[int(now) % 4]
+        if size <= 0:
+            line = f'{spin} waiting for the browser to start the download... {clock}'
+            print('\r    ' + ui.c(f'{line:<70}', ui.YELLOW), end='', flush=True)
+            return
+        speed = (size - s) / (now - t) if now - t >= 2 and size >= s else 0
+        line = f'{spin} downloading in the browser: {human(size)}' + \
+            (f' at {human(speed)}/s' if speed > 0 else '') + f'  [{clock}]'
+        print('\r    ' + ui.c(f'{line:<70}', ui.CYAN), end='', flush=True)
+
+
 def mod_id(url: str) -> str:
     "ModDB numeric id at the end of a /downloads/start/ or /addons/start/ URL"
     return url.rstrip('/').rsplit('/', 1)[-1]
@@ -135,11 +161,19 @@ def _zip_ok(path: Path) -> bool:
         return False
 
 
+# Above this size an archive is only checked for being complete (index readable), not fully
+# tested: a full test reads it all and takes minutes, and the MD5 check that follows catches
+# damage anyway.
+QUICK_TEST_SIZE = 256 * 1024 ** 2
+
+
 def _7z_ok(path: Path) -> bool:
     exe = _find_7z()
     if not exe:
         return True  # nothing to test with
-    r = subprocess.run([exe, 't', str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # 'l' reads the index (at the end of a 7z, so it fails on a truncated file) in seconds
+    mode = 'l' if path.stat().st_size > QUICK_TEST_SIZE else 't'
+    r = subprocess.run([exe, mode, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return r.returncode == 0
 
 
@@ -149,6 +183,8 @@ def _rar_ok(path: Path) -> bool:
     except (ImportError, LookupError):
         return _7z_ok(path)  # no unrar library (usual on Windows): 7-Zip reads RAR too
     try:
+        if path.stat().st_size > QUICK_TEST_SIZE:
+            return bool(RarFile(str(path)).namelist())
         return RarFile(str(path)).testrar() is None
     except Exception:
         return False
@@ -175,7 +211,12 @@ def archive_ok(path: Path) -> bool:
 
     for magic, test in _ARCHIVE_TESTS:
         if head.startswith(magic):
-            return test(path)
+            # Say it: on a big file the console would otherwise look frozen
+            msg = ui.c(f'checking {path.name} ({human(path.stat().st_size)})...', ui.CYAN)
+            print('\r    ' + msg + ' ' * 10, end='', flush=True)
+            ok = test(path)
+            print('\r' + ' ' * 79 + '\r', end='', flush=True)
+            return ok
     return False
 
 
@@ -391,15 +432,14 @@ class BrowserFetcher:
         if self.announced:
             return
         self.announced = True
-        print(
+        print(ui.c(
             '\n' + '=' * 72 +
             '\n  ModDB is asking for a browser check (Cloudflare).'
             '\n  A browser window is opening: solve the check if one appears and the'
             '\n  downloads start by themselves. Leave the browser open until the'
             f'\n  install ends. Files land in {self.download_dir}' +
             ('' if self.profile else ";\n  don't download anything else there meanwhile") +
-            '.\n' + '=' * 72, flush=True
-        )
+            '.\n' + '=' * 72, ui.YELLOW, ui.BOLD), flush=True)
 
     def open_tab(self, url: str) -> None:
         if self.command is None:
@@ -473,6 +513,7 @@ class BrowserFetcher:
         print(f'  - Waiting for the browser download of {url}', flush=True)
         t0, last, stable, cand = time.time(), -1, 0, None
         psize, pchange, warned = -1, time.time(), False
+        progress = Progress()
         while True:
             time.sleep(2)
             new = [self.download_dir / n for n in self._snapshot() - before]
@@ -485,7 +526,7 @@ class BrowserFetcher:
                 elif not warned and time.time() - pchange > STALL_WARNING:
                     self._stall_warning()
                     warned = True
-                print(f'\r    downloading... {human(size)}   ', end='', flush=True)
+                progress.show(size)
                 stable = 0
                 continue
             if done:
@@ -496,9 +537,11 @@ class BrowserFetcher:
                 else:
                     cand, last, stable = c, size, 0
                 if stable >= 2:
-                    print(f'\r    got {c.name} ({human(size)})        ', flush=True)
+                    print('\r    ' + ui.c(f'got {c.name} ({human(size)})', ui.GREEN) + ' ' * 40, flush=True)
                     return c
-            elif time.time() - t0 > 600 and int(time.time() - t0) % 300 < 2:
+            else:
+                progress.show(0)
+            if not partial and not done and time.time() - t0 > 600 and int(time.time() - t0) % 300 < 2:
                 print(f'\n  ! still waiting for {url} (is the browser showing a check or an error?)', flush=True)
 
     @staticmethod
@@ -575,7 +618,7 @@ class BrowserFetcher:
         staged = self._load_staged()
         p = self._take_staged(url, staged)
         if p:
-            print(f'  - {p.name} already downloaded in the background', flush=True)
+            print('  - ' + ui.c(f'{p.name} already downloaded in the background', ui.GREEN), flush=True)
             self._collect(staged)
             self._top_up(url, staged)  # keep the next ones coming
             return p
@@ -589,13 +632,14 @@ class BrowserFetcher:
               (f' ({len(self.inflight)} downloading)' if len(self.inflight) > 1 else ''), flush=True)
 
         psize, pchange, warned = -1, time.time(), False
+        progress = Progress()
         while True:
             self._collect(staged)
             self._top_up(url, staged)
             if url in staged:
                 p = Path(staged.pop(url))
                 self._save_staged(staged)
-                print(f'\r    got {p.name} ({human(p.stat().st_size)})        ', flush=True)
+                print('\r    ' + ui.c(f'got {p.name} ({human(p.stat().st_size)})', ui.GREEN) + ' ' * 40, flush=True)
                 return p
             size = self._partial_size()
             if size != psize:
@@ -603,7 +647,7 @@ class BrowserFetcher:
             elif not warned and time.time() - pchange > STALL_WARNING:
                 self._stall_warning()
                 warned = True
-            print(f'\r    downloading... {human(size)}   ', end='', flush=True)
+            progress.show(size)
             time.sleep(3)
 
     def finish(self) -> None:

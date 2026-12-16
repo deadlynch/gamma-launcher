@@ -8,7 +8,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 from tqdm import tqdm
 from urllib.parse import urlparse
 
-from launcher import __version__
+from launcher import __version__, ui
 from launcher.exceptions import HashError
 from launcher.hash import check_hash
 from launcher.archive import extract_archive
@@ -166,6 +166,7 @@ class DefaultDownloader:
                 unit="iB", unit_scale=True, unit_divisor=1024,
                 initial=done if resumed else 0,
                 total=(int(total) + (done if resumed else 0)) if total and total.isdigit() else None,
+                **ui.tqdm_colour(),
             ) as progress:
                 for chunk in r.iter_content(chunk_size=1 * 1024 * 1024):
                     if chunk:

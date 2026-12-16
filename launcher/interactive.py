@@ -17,7 +17,7 @@ from typing import Callable, Optional
 
 from platformdirs import user_config_path
 
-from launcher import __title__, __version__, mo2
+from launcher import __title__, __version__, mo2, ui
 
 WINDOWS = system() == 'Windows'
 NEEDED_GB = 150
@@ -167,9 +167,11 @@ class _Tee:
         self._stream, self._log = stream, log
 
     def write(self, s):
-        self._stream.write(s)
+        self._stream.write(ui.colorize(s))
+        if s.startswith('\r') and '\n' not in s:
+            return len(s)  # a progress line redrawn in place: console only, keeps the log readable
         try:
-            self._log.write(s)
+            self._log.write(ui.strip(s))
         except (ValueError, OSError):
             pass
         return len(s)
@@ -286,7 +288,7 @@ class Interactive:
     def _ensure_7z(self) -> bool:
         if not WINDOWS or self._find_7z():
             return True
-        print(T['need_7z'])
+        print(ui.c(T['need_7z'], ui.YELLOW, ui.BOLD))
         print(T['need_7z_how'])
         import webbrowser
         webbrowser.open('https://www.7-zip.org/')
@@ -298,10 +300,10 @@ class Interactive:
     def _check_folder(self) -> bool:
         h = str(self.home).lower()
         if WINDOWS and ('program files' in h or '\\windows' in h):
-            print(T['protected'])
+            print(ui.c(T['protected'], ui.RED, ui.BOLD))
             return False
         if WINDOWS and len(str(self.home)) > 30:
-            print(T['long_path'])
+            print(ui.c(T['long_path'], ui.YELLOW, ui.BOLD))
             if not self._confirm(T['space_go']):
                 return False
         return True
@@ -309,7 +311,8 @@ class Interactive:
     def _check_space(self) -> bool:
         free = self.free_bytes()
         if free is not None and free < NEEDED_GB * 1024 ** 3 and self.state() == 'none':
-            print(T['space_low'].format(folder=self.home, free=self._gib(free), need=NEEDED_GB))
+            msg = T['space_low'].format(folder=self.home, free=self._gib(free), need=NEEDED_GB)
+            print(ui.c(msg, ui.YELLOW, ui.BOLD))
             return self._confirm(T['space_go'])
         return True
 
@@ -325,11 +328,12 @@ class Interactive:
                 fn()
                 return True
             except KeyboardInterrupt:
-                print('\n' + T['interrupted'])
+                print('\n' + ui.c(T['interrupted'], ui.YELLOW, ui.BOLD))
             except BaseException as e:  # SystemExit from argparse included
                 import traceback
                 log.write(traceback.format_exc())
-                print(f'\n{T["failed"]} {e.__class__.__name__}: {e}\n')
+                msg = f'{T["failed"]} {e.__class__.__name__}: {e}'
+                print('\n' + ui.c(msg, ui.RED, ui.BOLD) + '\n')
                 print(T['failed_hint'])
                 print(f'  {self.log_file}')
             finally:
@@ -364,7 +368,7 @@ class Interactive:
         if not self._confirm(T['start']):
             return
         if self._full_install(update=False):
-            print('\n' + T['done_install'])
+            print('\n' + ui.c(T['done_install'], ui.GREEN, ui.BOLD))
 
     def update(self) -> None:
         if not self._ensure_7z():
@@ -373,7 +377,7 @@ class Interactive:
         if not self._confirm(T['start']):
             return
         if self._full_install(update=True):
-            print('\n' + T['done_update'])
+            print('\n' + ui.c(T['done_update'], ui.GREEN, ui.BOLD))
 
     def play(self) -> None:
         if self.state() != 'ok':
@@ -434,19 +438,21 @@ class Interactive:
     def run(self) -> None:
         while True:
             self._clear()
-            print('=' * 64)
-            print(f'  {T["title"]}  (gamma-launcher {__version__})')
-            print('=' * 64)
-            print(f'  {T["folder"]}: {self.home}  ({self._gib(self.free_bytes())} {T["free"]})')
+            print(ui.c('=' * 64, ui.CYAN))
+            print('  ' + ui.c(T['title'], ui.BOLD) + ui.c(f'  (gamma-launcher {__version__})', ui.DIM))
+            print(ui.c('=' * 64, ui.CYAN))
+            print(f'  {T["folder"]}: ' + ui.c(str(self.home), ui.BOLD) +
+                  f'  ({self._gib(self.free_bytes())} {T["free"]})')
             st = self.state()
             line = T['st_' + st]
             rev = self.revision() if st == 'ok' else None
-            print(f'  {line}' + (f' - {T["revision"]} {rev}' if rev else ''))
+            color = {'ok': ui.GREEN, 'partial': ui.YELLOW}.get(st, ui.DIM)
+            print('  ' + ui.c(line, color) + (f' - {T["revision"]} {rev}' if rev else ''))
             print()
             items = self._menu()
             for key, label, _ in items:
-                print(f'  {key}) {label}')
-            print(f'  0) {T["m_exit"]}')
+                print('  ' + ui.c(f'{key})', ui.CYAN, ui.BOLD) + f' {label}')
+            print('  ' + ui.c('0)', ui.CYAN, ui.BOLD) + f' {T["m_exit"]}')
             print()
             choice = self._ask(T['choose'])
             if choice in ('0', 'q', 'sair', 'exit'):
@@ -454,7 +460,7 @@ class Interactive:
             action = next((fn for key, _, fn in items if key == choice), None)
             print()
             if not action:
-                print(T['invalid'])
+                print(ui.c(T['invalid'], ui.YELLOW))
             else:
                 action()
             self._pause()
@@ -462,8 +468,7 @@ class Interactive:
 
 def run(run_command: Callable[[list], None]) -> None:
     "Entry point used by `launcher.cli.main` when there are no arguments"
-    if WINDOWS:
-        os.system('')  # turns on ANSI sequences in the classic console (progress bars)
+    ui.enabled()  # turns on colors (and ANSI sequences on Windows) once
     try:
         Interactive(run_command).run()
     except KeyboardInterrupt:

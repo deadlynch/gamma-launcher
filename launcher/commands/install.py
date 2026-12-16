@@ -10,6 +10,7 @@ from launcher.common import anomaly_arg, gamma_arg, cache_dir_arg, moddb_args
 from launcher.mods import BaseArchive, GithubArchive, GitResource, ModDBArchive, read_mod_maker
 from launcher.mods.downloader import browser
 from launcher.userltx import UserLTX
+from launcher import ui
 
 
 guide_url: str = "https://github.com/DravenusRex/stalker-gamma-linux-guide"
@@ -272,14 +273,15 @@ class FullInstall:
         failed = []
         mods_len = len(mods)
         for i, mod in enumerate(mods, 1):
-            print(f'[+] Processing mod {mod.info.title or mod.info.name} ({i}/{mods_len})')
+            print(f'{ui.c("[+]", ui.CYAN, ui.BOLD)} {ui.bar(i - 1, mods_len)} {i}/{mods_len}  '
+                  f'Processing mod {ui.c(mod.info.title or mod.info.name, ui.BOLD)}')
             try:
                 mod.download(self._dl_dir, use_cached=True)
                 mod.install(self._mod_dir)
             except Exception as e:
                 if not keep_going:
                     raise
-                print(f'  ! FAILED: {e.__class__.__name__}: {e}')
+                print(ui.c(f'  ! FAILED: {e.__class__.__name__}: {e}', ui.RED, ui.BOLD))
                 failed.append(f'{mod.info.name}: {e.__class__.__name__}: {e}')
 
         if failed:
@@ -352,4 +354,4 @@ AutomaticArchiveInvalidation=false
         self._install_modorganizer_profile()
         self._copy_gamma_modpack()
 
-        print('[+] Setup ended... Enjoy your journey in the Zone o/')
+        print(ui.c('[+] Setup ended... Enjoy your journey in the Zone o/', ui.GREEN, ui.BOLD))
