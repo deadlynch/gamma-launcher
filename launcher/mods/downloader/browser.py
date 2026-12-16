@@ -147,7 +147,7 @@ def _rar_ok(path: Path) -> bool:
     try:
         from unrar.rarfile import RarFile
     except (ImportError, LookupError):
-        return True  # no unrar library to test with
+        return _7z_ok(path)  # no unrar library (usual on Windows): 7-Zip reads RAR too
     try:
         return RarFile(str(path)).testrar() is None
     except Exception:

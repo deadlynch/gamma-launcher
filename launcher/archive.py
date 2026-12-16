@@ -8,8 +8,15 @@ from platform import system
 from py7zr import SevenZipFile
 from subprocess import run
 from typing import List
-from unrar.rarfile import RarFile
 from zipfile import ZipFile
+
+
+def _rarfile(filename: str):
+    # Imported on demand: unrar looks for its native library at import time and
+    # raises LookupError when it is missing, which used to kill the program
+    # before argparse could even print --help (Windows without UnRAR.dll).
+    from unrar.rarfile import RarFile
+    return RarFile(filename)
 
 
 def get_mime_from_file(filename: str) -> str:
@@ -65,7 +72,7 @@ else:
 
     _extract_func_dict = {
         'application/x-7z-compressed': _7zip_extractall,
-        'application/x-rar': lambda f, p: RarFile(f'{f}').extractall(f'{p}'),
+        'application/x-rar': lambda f, p: _rarfile(f'{f}').extractall(f'{p}'),
         'application/zip': lambda f, p: ZipFile(f).extractall(p),
     }
 
@@ -84,6 +91,18 @@ def extract_archive(filename: str, path: str, mime: str = None) -> None:
     _extract_func_dict.get(mime)(filename, path)
 
 
+def _list_rar(filename: str) -> List[str]:
+    if system() != 'Windows':
+        return _rarfile(filename).namelist()
+
+    # Windows extracts everything with 7-Zip, so list with it too and do not
+    # require UnRAR.dll at all.
+    r = run(['7z', 'l', '-ba', '-slt', filename], shell=True, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Win32ExtractError(f'7z could not list {filename}')
+    return [line[7:] for line in r.stdout.splitlines() if line.startswith('Path = ')]
+
+
 def list_archive_content(filename: str, mime: str = None) -> List[str]:
     """List archive content
 
@@ -98,6 +117,6 @@ def list_archive_content(filename: str, mime: str = None) -> List[str]:
     mime = mime or get_mime_from_file(filename)
     return {
         'application/x-7z-compressed': lambda f: SevenZipFile(f).getnames(),
-        'application/x-rar': lambda f: RarFile(f).namelist(),
+        'application/x-rar': _list_rar,
         'application/zip': lambda f: ZipFile(f).namelist(),
     }.get(mime)(filename)

@@ -74,7 +74,8 @@ def __find_7z_path() -> None:
 
 
 def __find_unrardll() -> None:
-    # Already set by user, do nothing
+    # Optional on Windows: archives are extracted with 7-Zip there; UnRAR.dll is
+    # only picked up when present. Already set by user, do nothing
     if getenv('UNRAR_LIB_PATH'):
         return
 
@@ -84,15 +85,9 @@ def __find_unrardll() -> None:
 
     lib_path = install_path.get(machine())
     if not lib_path:
-        print(f'[~] Unsupported architecture ({machine()}) for UnRARDLL auto-detect', file=stderr)
         return
 
     if not Path(lib_path).exists():
-        print(
-            '[~] UnRARDLL is not installed at its default location. Precise it with UNRAR_LIB_PATH env variable or '
-            'download it from here https://www.rarlab.com/rar_add.htm (select UnRAR.dll package)',
-            file=stderr
-        )
         return
 
     environ['UNRAR_LIB_PATH'] = lib_path

@@ -11,9 +11,7 @@ No Linux isso já foi testado. **No Windows ainda não**: é o que precisamos qu
 
 - Windows 10 ou 11, 64 bits
 - **~150 GB livres** (Anomaly ~17 GB, G.A.M.M.A. ~85 GB, cache dos downloads ~50 GB) e ~12 GB livres no disco do `%TEMP%`
-- **7-Zip** instalado no caminho padrão: <https://www.7-zip.org/>
-- **UnRAR.dll** (biblioteca para abrir .rar): baixe o "UnRAR.dll" em <https://www.rarlab.com/rar_add.htm>
-  e instale no caminho padrão (`C:\Program Files (x86)\UnrarDLL`)
+- **7-Zip** instalado no caminho padrão: <https://www.7-zip.org/> (ele abre os .7z, .zip e .rar; o UnRAR.dll não é mais necessário)
 - Um navegador da família Chromium: **Edge** (já vem no Windows), Chrome, Brave ou Vivaldi
 - Opcional: **Git** (<https://git-scm.com/>); sem ele os repositórios do GAMMA são baixados como zip
 
@@ -63,7 +61,7 @@ Mande para quem te passou este teste:
 | Sintoma | O que fazer |
 |---|---|
 | `7z default path not found` | Instale o 7-Zip no caminho padrão ou defina `$env:LAUNCHER_WIN32_7Z_PATH = "C:\caminho\do\7-Zip"` |
-| `UnRARDLL is not installed` / `Couldn't find path to unrar library` | Instale o UnRAR.dll ou defina `$env:UNRAR_LIB_PATH = "C:\...\UnRAR64.dll"` |
+| `Couldn't find path to unrar library` com traceback longo, já no `--help` | Você está com o exe antigo (v3.1-br1): baixe o mais novo da página de releases |
 | `You need at least ... GiB of space in TMPDIR` | Libere espaço no disco do `%TEMP%` ou rode antes `$env:TMP = "D:\tmp"; $env:TEMP = "D:\tmp"` |
 | O navegador abre mas nada baixa por 5 minutos | Olhe a janela: verificação a resolver, download pedindo "Manter" ou download que falhou |
 | Quer usar outro navegador | `--browser "C:\caminho\navegador.exe"` (sem `--user-data-dir` o download fica um por vez) |
